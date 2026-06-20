@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Smart Kid Adventure</title>
+<style>
+  :root{
+    --pink:#FF6FA5; --orange:#FFA94D; --yellow:#FFD43B; --green:#69DB7C;
+    --blue:#4DABF7; --purple:#B197FC; --bg1:#FFF3E0; --bg2:#E0F7FA;
+    --dark:#3A3A55; --white:#fff;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none;}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;font-family:'Trebuchet MS','Comic Sans MS',sans-serif;background:linear-gradient(160deg,var(--bg1),var(--bg2));}
+  #app{position:relative;width:100%;height:100%;max-width:480px;margin:0 auto;overflow:hidden;background:linear-gradient(160deg,var(--bg1),var(--bg2));}
+  .screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;padding:14px;overflow-y:auto;}
+  .screen.active{display:flex;animation:fadeIn .4s ease;}
+  @keyframes fadeIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}
+  h1,h2,h3{margin:6px 0;color:var(--dark);text-align:center;text-shadow:1px 1px 0 #fff;}
+  h1{font-size:1.9em;}
+  .btn{
+    border:none;border-radius:22px;padding:18px 22px;font-size:1.15em;font-weight:bold;
+    color:#fff;box-shadow:0 6px 0 rgba(0,0,0,0.15);cursor:pointer;
+    transition:transform .12s ease, box-shadow .12s ease; margin:8px; min-width:140px;
+  }
+  .btn:active{transform:translateY(5px);box-shadow:0 1px 0 rgba(0,0,0,0.15);}
+  .btn.big{font-size:1.4em;padding:22px 30px;border-radius:28px;}
+  .btn-pink{background:var(--pink);} .btn-orange{background:var(--orange);}
+  .btn-green{background:var(--green);} .btn-blue{background:var(--blue);}
+  .btn-purple{background:var(--purple);} .btn-yellow{background:var(--yellow);color:#5a4400;}
+  #character{
+    font-size:70px; animation:bob 2s ease-in-out infinite; filter:drop-shadow(0 6px 4px rgba(0,0,0,.2));
+  }
+  @keyframes bob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-14px) rotate(3deg)}}
+  .speech{
+    background:#fff;border-radius:18px;padding:10px 16px;margin-top:6px;box-shadow:0 4px 10px rgba(0,0,0,.1);
+    font-size:1em;color:var(--dark);text-align:center;max-width:300px;
+  }
+  .topbar{width:100%;display:flex;justify-content:space-between;align-items:center;font-weight:bold;color:var(--dark);}
+  .pill{background:#fff;border-radius:20px;padding:6px 14px;box-shadow:0 3px 0 rgba(0,0,0,.1);font-size:1em;}
+  #levelGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;width:100%;margin-top:10px;}
+  .levelCard{
+    border-radius:20px;padding:16px 6px;text-align:center;color:#fff;font-weight:bold;
+    box-shadow:0 5px 0 rgba(0,0,0,.15);cursor:pointer;position:relative;min-height:100px;
+    display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;
+  }
+  .levelCard.locked{background:#bbb !important;color:#eee;}
+  .levelCard .num{font-size:1.6em;}
+  .stars-row{font-size:.95em;}
+  #gameArea{width:100%;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;}
+  .hud{width:100%;display:flex;justify-content:space-between;align-items:center;}
+  .tile{
+    border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:2em;
+    cursor:pointer;box-shadow:0 5px 0 rgba(0,0,0,.15);transition:transform .15s;
+  }
+  .tile:active{transform:scale(.93);}
+  .tile.flip{animation:pop .3s;}
+  @keyframes pop{0%{transform:scale(1)}50%{transform:scale(1.15)}100%{transform:scale(1)}}
+  .grid{display:grid;gap:8px;width:100%;}
+  #overlay{
+    position:absolute;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:50;
+  }
+  #overlay.active{display:flex;}
+  .modal{
+    background:#fff;border-radius:24px;padding:26px;text-align:center;width:85%;max-width:340px;
+    box-shadow:0 10px 30px rgba(0,0,0,.3);animation:popIn .35s ease;
+  }
+  @keyframes popIn{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+  .starsEarned{font-size:2.4em;margin:10px 0;}
+  .coinFloat{position:fixed;font-size:1.4em;pointer-events:none;animation:floatUp 1s forwards;z-index:99;}
+  @keyframes floatUp{to{transform:translateY(-60px);opacity:0;}}
+  #toast{
+    position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:var(--dark);color:#fff;
+    padding:10px 20px;border-radius:16px;font-weight:bold;opacity:0;transition:opacity .3s;z-index:60;
+    text-align:center;max-width:80%;
+  }
+  #toast.show{opacity:1;}
+  .small{font-size:.8em;color:#666;}
+  .wordSlot{
+    border:3px dashed #999;border-radius:10px;width:42px;height:50px;display:flex;align-items:center;justify-content:center;
+    font-size:1.6em;font-weight:bold;background:#fff;
+  }
+  .letterTile{
+    width:42px;height:50px;border-radius:10px;background:var(--blue);color:#fff;font-size:1.6em;font-weight:bold;
+    display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.15);
+  }
+  #mazeWrap{display:grid;gap:2px;}
+  .mcell{width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:1.2em;border-radius:4px;}
+  .wall{background:#5a4a6a;}
+  .path{background:#fff;}
+  .goal{background:var(--yellow);}
+  .hidden-scene{position:relative;width:100%;border-radius:16px;overflow:hidden;background:#cdeccd;min-height:260px;}
+  .hideObj{position:absolute;font-size:1.8em;cursor:pointer;filter:drop-shadow(0 2px 2px rgba(0,0,0,.2));}
+  .foundList{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;}
+  .foundList span{font-size:1.5em;opacity:.25;}
+  .foundList span.got{opacity:1;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- HOME SCREEN -->
+  <div class="screen active" id="screen-home">
+    <div class="topbar">
+      <div class="pill">⭐ <span id="homeStars">0</span></div>
+      <div class="pill">🪙 <span id="homeCoins">0</span></div>
+    </div>
+    <h1>🧠 Smart Kid<br>Adventure</h1>
+    <div id="character">🦊</div>
+    <div class="speech" id="homeSpeech">Hi! I'm Foxy. Ready to play and learn?</div>
+    <button class="btn btn-green big" onclick="goLevels()">▶ PLAY</button>
+    <button class="btn btn-orange" onclick="goHowTo()">❓ How to Play</button>
+    <button class="btn btn-purple" onclick="resetProgress()">🔄 Reset Progress</button>
+    <div class="small">Offline game • Progress saves automatically</div>
+  </div>
+
+  <!-- LEVEL SELECT -->
+  <div class="screen" id="screen-levels">
+    <div class="topbar">
+      <button class="btn btn-blue" style="padding:10px 16px;min-width:auto;" onclick="goHome()">🏠</button>
+      <div class="pill">⭐ <span id="lvlStars">0</span> &nbsp; 🪙 <span id="lvlCoins">0</span></div>
+    </div>
+    <h2>Choose a Level</h2>
+    <div id="levelGrid"></div>
+  </div>
+
+  <!-- HOW TO -->
+  <div class="screen" id="screen-howto">
+    <button class="btn btn-blue" style="align-self:flex-start;padding:10px 16px;min-width:auto;" onclick="goHome()">🏠</button>
+    <h2>How to Play 🦊</h2>
+    <div class="speech">Tap the big buttons to play each mini-game! Finish a level to earn stars and coins. Collect 1, 2 or 3 stars depending on how well you do. New levels unlock as you complete the ones before them. Have fun and don't worry about mistakes — just try again!</div>
+    <button class="btn btn-green" onclick="goHome()">Got it!</button>
+  </div>
+
+  <!-- GAME SCREEN -->
+  <div class="screen" id="screen-game">
+    <div class="hud">
+      <button class="btn btn-blue" style="padding:10px 16px;min-width:auto;" onclick="confirmExit()">🏠</button>
+      <h3 id="gameTitle" style="flex:1;text-align:center;">Level</h3>
+      <div class="pill" id="gameScorePill">⭐0</div>
+    </div>
+    <div id="gameArea"></div>
+  </div>
+
+  <!-- OVERLAY (win/lose modal) -->
+  <div id="overlay">
+    <div class="modal" id="modalBox"></div>
+  </div>
+  <div id="toast"></div>
+</div>
+
+<script>
+/* ============ AUDIO (simple synthesized original sounds) ============ */
+let actx;
+function playTone(freq, dur=0.15, type='sine', vol=0.2){
+  try{
+    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    const o = actx.createOscillator(); const g = actx.createGain();
+    o.type=type; o.frequency.value=freq; g.gain.value=vol;
+    o.connect(g); g.connect(actx.destination);
+    o.start();
+    g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime+dur);
+    o.stop(actx.currentTime+dur);
+  }catch(e){}
+}
+function sndCorrect(){ playTone(523,.12); setTimeout(()=>playTone(784,.18),100); }
+function sndWrong(){ playTone(160,.25,'sawtooth',0.15); }
+function sndWin(){ [523,659,784,1046].forEach((f,i)=>setTimeout(()=>playTone(f,.2),i*120)); }
+function sndTap(){ playTone(400,.05,'square',0.08); }
+function sndCoin(){ playTone(988,.08); setTimeout(()=>playTone(1318,.12),70); }
+
+/* ============ SAVE SYSTEM ============ */
+const SAVE_KEY = 'smartKidAdventure_save_v1';
+function loadSave(){
+  try{
+    const raw = localStorage.getItem(SAVE_KEY);
+    if(raw) return JSON.parse(raw);
+  }catch(e){}
+  return { stars:0, coins:0, levels:{} }; // levels[id] = {stars, completed}
+}
+let SAVE = loadSave();
+function saveGame(){ localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); }
+function resetProgress(){
+  if(confirm("Reset all progress, stars and coins?")){
+    SAVE = { stars:0, coins:0, levels:{} };
+    saveGame(); refreshHud(); renderLevels();
+    toast("Progress reset. Fresh start!");
+  }
+}
+
+/* ============ LEVEL DEFINITIONS ============ */
+const LEVELS = [
+  {id:1, name:"Color Matching", icon:"🎨", color:"var(--pink)"},
+  {id:2, name:"Shape Puzzle", icon:"🔷", color:"var(--orange)"},
+  {id:3, name:"Memory Match", icon:"🃏", color:"var(--green)"},
+  {id:4, name:"Animal Homes", icon:"🏠", color:"var(--blue)"},
+  {id:5, name:"Basic Math", icon:"➕", color:"var(--purple)"},
+  {id:6, name:"Maze Escape", icon:"🌀", color:"var(--pink)"},
+  {id:7, name:"Traffic Puzzle", icon:"🚦", color:"var(--orange)"},
+  {id:8, name:"Word Builder", icon:"🔤", color:"var(--green)"},
+  {id:9, name:"Hidden Object", icon:"🔍", color:"var(--blue)"},
+  {id:10, name:"Brain Master", icon:"🏆", color:"var(--purple)"},
+];
+
+const ENCOURAGEMENTS = ["Great job!! 🌟","You're so smart!","Awesome work!","Keep it up, superstar!","Fantastic thinking!","You nailed it!","Wow, brilliant!","You're a genius!"];
+function randomEncouragement(){ return ENCOURAGEMENTS[Math.floor(Math.random()*ENCOURAGEMENTS.length)]; }
+
+/* ============ NAVIGATION ============ */
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function goHome(){ refreshHud(); showScreen('screen-home'); }
+function goLevels(){ refreshHud(); renderLevels(); showScreen('screen-levels'); }
+function goHowTo(){ showScreen('screen-howto'); }
+function refreshHud(){
+  document.getElementById('homeStars').textContent = SAVE.stars;
+  document.getElementById('homeCoins').textContent = SAVE.coins;
+  document.getElementById('lvlStars').textContent = SAVE.stars;
+  document.getElementById('lvlCoins').textContent = SAVE.coins;
+}
+function isUnlocked(id){
+  if(id===1) return true;
+  return !!(SAVE.levels[id-1] && SAVE.levels[id-1].completed);
+}
+function renderLevels(){
+  const grid = document.getElementById('levelGrid');
+  grid.innerHTML = '';
+  LEVELS.forEach(lv=>{
+    const unlocked = isUnlocked(lv.id);
+    const data = SAVE.levels[lv.id] || {stars:0, completed:false};
+    const card = document.createElement('div');
+    card.className = 'levelCard' + (unlocked ? '' : ' locked');
+    card.style.background = unlocked ? lv.color : '';
+    card.innerHTML = `<div class="num">${lv.icon}</div>
+      <div>${lv.id}. ${lv.name}</div>
+      <div class="stars-row">${unlocked ? '⭐'.repeat(data.stars)+'☆'.repeat(3-data.stars) : '🔒'}</div>`;
+    card.onclick = ()=>{ if(unlocked){ sndTap(); startLevel(lv.id); } else { toast("Complete the previous level first!"); } };
+    grid.appendChild(card);
+  });
+}
+
+let currentLevelId = null;
+function confirmExit(){
+  cleanupTimers();
+  goLevels();
+}
+function startLevel(id){
+  currentLevelId = id;
+  const lv = LEVELS.find(l=>l.id===id);
+  document.getElementById('gameTitle').textContent = `${id}. ${lv.name}`;
+  document.getElementById('gameScorePill').textContent = '⭐0';
+  showScreen('screen-game');
+  const area = document.getElementById('gameArea');
+  area.innerHTML = '';
+  cleanupTimers();
+  GAME_BUILDERS[id](area);
+}
+
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(()=>t.classList.remove('show'), 1800);
+}
+
+function floatCoin(x,y){
+  const el = document.createElement('div');
+  el.className='coinFloat'; el.textContent='🪙'; el.style.left=x+'px'; el.style.top=y+'px';
+  document.body.appendChild(el);
+  setTimeout(()=>el.remove(), 1000);
+}
+
+let activeTimers = [];
+function cleanupTimers(){ activeTimers.forEach(t=>clearTimeout(t)); activeTimers=[]; }
+
+/* level completion modal */
+function completeLevel(stars, coinsEarned){
+  sndWin();
+  const lv = LEVELS.find(l=>l.id===currentLevelId);
+  const prev = SAVE.levels[currentLevelId] || {stars:0, completed:false};
+  const bestStars = Math.max(prev.stars, stars);
+  SAVE.levels[currentLevelId] = {stars:bestStars, completed:true};
+  SAVE.stars += stars;
+  SAVE.coins += coinsEarned;
+  saveGame();
+  const modal = document.getElementById('modalBox');
+  modal.innerHTML = `
+    <div style="font-size:60px;">🎉</div>
+    <h2>${randomEncouragement()}</h2>
+    <div class="starsEarned">${'⭐'.repeat(stars)}${'☆'.repeat(3-stars)}</div>
+    <div>You earned <b>${coinsEarned} 🪙</b> coins!</div>
+    <div style="margin-top:14px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+      <button class="btn btn-blue" onclick="goLevels()">Levels</button>
+      ${currentLevelId<10 ? `<button class="btn btn-green" onclick="nextLevel()">Next ▶</button>` : `<button class="btn btn-yellow" onclick="goHome()">🏠 Home</button>`}
+      <button class="btn btn-orange" onclick="retryLevel()">↻ Retry</button>
+    </div>
+  `;
+  document.getElementById('overlay').classList.add('active');
+}
+function nextLevel(){
+  document.getElementById('overlay').classList.remove('active');
+  startLevel(currentLevelId+1);
+}
+function retryLevel(){
+  document.getElementById('overlay').classList.remove('active');
+  startLevel(currentLevelId);
+}
+
+/* ============ SHARED HELPERS ============ */
+function shuffle(arr){ for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; } return arr; }
+function el(tag, cls, html){ const e=document.createElement(tag); if(cls) e.className=cls; if(html!==undefined) e.innerHTML=html; return e; }
+
+/* ============ LEVEL 1: COLOR MATCHING ============ */
+function buildLevel1(area){
+  const colors = [
+    {name:'Red', hex:'#FF5252'}, {name:'Blue', hex:'#448AFF'}, {name:'Yellow', hex:'#FFD600'},
+    {name:'Green', hex:'#69DB7C'}, {name:'Purple', hex:'#B197FC'}, {name:'Orange', hex:'#FFA94D'}
+  ];
+  let round=0, correct=0; const totalRounds=6;
+  const info = el('div','speech','Tap the color I say!');
+  area.appendChild(info);
+  const target = el('h2','', '');
+  area.appendChild(target);
+  const grid = el('div','grid'); grid.style.gridTemplateColumns='repeat(3,1fr)'; grid.style.maxWidth='320px';
+  area.appendChild(grid);
+
+  function nextRound(){
+    if(round>=totalRounds){ finish(); return; }
+    round++;
+    const set = shuffle([...colors]).slice(0,6);
+    const answer = set[Math.floor(Math.random()*set.length)];
+    target.textContent = `Find: ${answer.name}`;
+    grid.innerHTML='';
+    shuffle(set).forEach(c=>{
+      const t = el('div','tile'); t.style.height='70px'; t.style.background=c.hex;
+      t.onclick = ()=>{
+        sndTap();
+        if(c.name===answer.name){ correct++; sndCorrect(); toast(randomEncouragement()); t.classList.add('flip'); activeTimers.push(setTimeout(nextRound,400)); }
+        else { sndWrong(); toast('Try again!'); }
+      };
+      grid.appendChild(t);
+    });
+  }
+  function finish(){
+    const stars = correct>=6?3:correct>=4?2:1;
+    completeLevel(stars, 10+correct*2);
+  }
+  nextRound();
+}
+
+/* ============ LEVEL 2: SHAPE PUZZLE ============ */
+function buildLevel2(area){
+  const shapes = [{n:'Circle',e:'⚪'},{n:'Square',e:'⬜'},{n:'Triangle',e:'🔺'},{n:'Star',e:'⭐'},{n:'Heart',e:'❤️'},{n:'Diamond',e:'🔶'}];
+  let round=0, correct=0; const totalRounds=6;
+  const info = el('div','speech','Match the shape to its name!');
+  area.appendChild(info);
+  const target = el('h2','','');
+  area.appendChild(target);
+  const grid = el('div','grid'); grid.style.gridTemplateColumns='repeat(3,1fr)'; grid.style.maxWidth='320px';
+  area.appendChild(grid);
+  function nextRound(){
+    if(round>=totalRounds){ completeLevel(correct>=6?3:correct>=4?2:1, 12+correct*2); return; }
+    round++;
+    const set = shuffle([...shapes]).slice(0,6);
+    const answer = set[Math.floor(Math.random()*set.length)];
+    target.textContent = `Find: ${answer.n}`;
+    grid.innerHTML='';
+    shuffle(set).forEach(s=>{
+      const t = el('div','tile',`${s.e}`); t.style.height='70px'; t.style.background='#fff'; t.style.border='3px solid #ddd';
+      t.onclick=()=>{
+        sndTap();
+        if(s.n===answer.n){ correct++; sndCorrect(); toast(randomEncouragement()); activeTimers.push(setTimeout(nextRound,400)); }
+        else{ sndWrong(); toast('Oops, try again!'); }
+      };
+      grid.appendChild(t);
+    });
+  }
+  nextRound();
+}
+
+/* ============ LEVEL 3: MEMORY MATCH ============ */
+function buildLevel3(area){
+  const icons = ['🍎','🐸','🚗','🌟','🐶','⚽'];
+  let cards = shuffle([...icons,...icons]);
+  let first=null, second=null, lock=false, matches=0, tries=0;
+  const info = el('div','speech','Find the matching pairs!'); area.appendChild(info);
+  const grid = el('div','grid'); grid.style.gridTemplateColumns='repeat(4,1fr)'; grid.style.maxWidth='340px'; area.appendChild(grid);
+  cards.forEach((icon,idx)=>{
+    const t = el('div','tile','❓'); t.style.height='64px'; t.style.background='#fff'; t.style.border='3px solid var(--blue)';
+    t.dataset.icon=icon; t.dataset.idx=idx; t.dataset.open='0';
+    t.onclick=()=>{
+      if(lock || t.dataset.open==='1') return;
+      sndTap();
+      t.textContent = icon; t.dataset.open='1'; t.classList.add('flip');
+      if(!first){ first=t; }
+      else if(!second && t!==first){
+        second=t; tries++;
+        if(first.dataset.icon===second.dataset.icon){
+          sndCorrect(); matches++; first=null; second=null;
+          if(matches===icons.length){
+            const stars = tries<=8?3:tries<=12?2:1;
+            activeTimers.push(setTimeout(()=>completeLevel(stars, 15+matches*2),400));
+          }
+        } else {
+          lock=true; sndWrong();
+          activeTimers.push(setTimeout(()=>{
+            first.textContent='❓'; first.dataset.open='0';
+            second.textContent='❓'; second.dataset.open='0';
+            first=null; second=null; lock=false;
+          },650));
+        }
+      }
+    };
+    grid.appendChild(t);
+  });
+}
+
+/* ============ LEVEL 4: ANIMAL HOMES ============ */
+function buildLevel4(area){
+  const pairs = [
+    {a:'🐝',h:'🍯 Hive'},{a:'🐦',h:'🪺 Nest'},{a:'🐶',h:'🏠 Kennel'},
+    {a:'🐠',h:'🐠 Aquarium'},{a:'🐻',h:'🕳️ Cave'},{a:'🐴',h:'🏚️ Stable'}
+  ];
+  let round=0, correct=0;
+  const info = el('div','speech','Which home belongs to this animal?'); area.appendChild(info);
+  const animalDisp = el('div',null,''); animalDisp.style.fontSize='3em'; area.appendChild(animalDisp);
+  const grid = el('div','grid'); grid.style.gridTemplateColumns='repeat(2,1fr)'; grid.style.maxWidth='340px'; area.appendChild(grid);
+  function nextRound(){
+    if(round>=pairs.length){ completeLevel(correct>=6?3:correct>=4?2:1, 14+correct*2); return; }
+    const answer = pairs[round]; round++;
+    animalDisp.textContent = answer.a;
+    const opts = shuffle([answer, ...shuffle(pairs.filter(p=>p!==answer)).slice(0,3)]);
+    grid.innerHTML='';
+    opts.forEach(o=>{
+      const b = el('div','tile', o.h); b.style.height='64px'; b.style.fontSize='1em'; b.style.background='var(--yellow)'; b.style.color='#5a4400';
+      b.onclick=()=>{
+        sndTap();
+        if(o===answer){ correct++; sndCorrect(); toast(randomEncouragement()); activeTimers.push(setTimeout(nextRound,500)); }
+        else{ sndWrong(); toast('Not quite, try again!'); }
+      };
+      grid.appendChild(b);
+    });
+  }
+  nextRound();
+}
+
+/* ============ LEVEL 5: BASIC MATH CHALLENGE ============ */
+function buildLevel5(area){
+  let round=0, correct=0; const totalRounds=6;
+  const info = el('div','speech','Solve the math problem!'); area.appendChild(info);
+  const q = el('h1','',''); q.style.fontSize='2.4em'; area.appendChild(q);
+  const grid = el('div','grid'); grid.style.gridTemplateColumns='repeat(2,1fr)'; grid.style.maxWidth='300px'; area.appendChild(grid);
+  function nextRound(){
+    if(round>=totalRounds){ completeLevel(correct>=6?3:correct>=4?2:1, 16+correct*2); return; }
+    round++;
+    const useSub = Math.random()<0.4;
+    let a = Math.floor(Math.random()*10)+1, b = Math.floor(Math.random()*10)+1;
+    if(useSub && a<b) [a,b]=[b,a];
+    const answer = useSub ? a-b : a+b;
+    q.textContent = `${a} ${useSub?'−':'+'} ${b} = ?`;
+    const opts = new Set([answer]);
+    while(opts.size<4) opts.add(Math.max(0, answer + Math.floor(Math.random()*9)-4));
+    grid.innerHTML='';
+    shuffle([...opts]).forEach(o=>{
+      const b2 = el('div','tile', o); b2.style.height='64px'; b2.style.background='var(--green)';
+      b2.onclick=()=>{
+        sndTap();
+        if(o===answer){ correct++; sndCorrect(); toast(randomEncouragement()); activeTimers.push(setTimeout(nextRound,450)); }
+        else{ sndWrong(); toast('Almost! Try again.'); }
+      };
+      grid.appendChild(b2);
+    });
+  }
+  nextRound();
+}
+
+/* ============ LEVEL 6: MAZE ESCAPE ============ */
+function buildLevel6(area){
+  const layout = [
+    "#########",
+    "#S..#...#",
+    "#.#.#.#.#",
+    "#.#...#.#",
+    "#.###.#.#",
+    "#.....#.#",
+    "###.###.#",
+    "#...#...#",
+    "#.#####.#",
+    "#.......G",
+    "#########"
+  ];
+  const rows = layout.length, cols = layout[0].length;
+  let player = {r:1,c:1};
+  let goal = {r:0,c:0};
+  for(let r=0;r<rows;r++) for(let c=0;c<cols;c++) if(layout[r][c]==='G'){goal={r,c};}
+  let moves=0;
+  const info = el('div','speech','Help me find the way out! Use the arrows.'); area.appendChild(info);
+  const wrap = el('div','#mazeWrap'); wrap.id='mazeWrap'; wrap.style.gridTemplateColumns=`repeat(${cols}, 24px)`;
+  area.appendChild(wrap);
+  function render(){
+    wrap.innerHTML='';
+    for(let r=0;r<rows;r++){
+      for(let c=0;c<cols;c++){
+        const ch = layout[r][c];
+        const cell = el('div','mcell ' + (ch==='#'?'wall':ch==='G'?'goal':'path'));
+        cell.style.width='24px'; cell.style.height='24px';
+        if(r===player.r && c===player.c) cell.textContent='🦊';
+        else if(ch==='G') cell.textContent='🏁';
+        wrap.appendChild(cell);
+      }
+    }
+  }
+  function canMove(r,c){ return r>=0&&r<rows&&c>=0&&c<cols&&layout[r][c]!=='#'; }
+  function move(dr,dc){
+    const nr=player.r+dr, nc=player.c+dc;
+    if(canMove(nr,nc)){ player={r:nr,c:nc}; moves++; sndTap(); render();
+      if(nr===goal.r && nc===goal.c){
+        const stars = moves<=22?3:moves<=32?2:1;
+        activeTimers.push(setTimeout(()=>completeLevel(stars, 18),300));
+      }
+    } else { sndWrong(); }
+  }
+  render();
+  const pad = el('div'); pad.style.display='grid'; pad.style.gridTemplateColumns='60px 60px 60px'; pad.style.gridTemplateRows='60px 60px 60px'; pad.style.gap='4px'; pad.style.marginTop='10px';
+  const mk=(label,dr,dc,gridArea)=>{ const b=el('div','tile',label); b.style.background='var(--purple)'; b.style.gridArea=gridArea; b.onclick=()=>move(dr,dc); return b; };
+  pad.style.gridTemplateAreas = `". up ." "left . right" ". down ."`;
+  pad.appendChild(mk('⬆️',-1,0,'up')); pad.appendChild(mk('⬅️',0,-1,'left'));
+  pad.appendChild(mk('➡️',0,1,'right')); pad.appendChild(mk('⬇️',1,0,'down'));
+  area.appendChild(pad);
+}
+
+/* ============ LEVEL 7: TRAFFIC PUZZLE ============ */
+function buildLevel7(area){
+  let round=0, correct=0; const totalRounds=6;
+  const scenarios = [
+    {q:'Light is RED. What do you do?', a:'Stop', opts:['Stop','Go','Run']},
+    {q:'Light is GREEN. What do you do?', a:'Go', opts:['Stop','Go','Wait']},
+    {q:'Light is YELLOW. What do you do?', a:'Slow down', opts:['Speed up','Slow down','Jump']},
+    {q:'You want to cross the street. First you should:', a:'Look both ways', opts:['Look both ways','Run across','Close your eyes']},
+    {q:'A school bus has its lights flashing. You should:', a:'Stop and wait', opts:['Drive past fast','Stop and wait','Honk loudly']},
+    {q:'The crossing sign shows a walking person. You may:', a:'Cross carefully', opts:['Cross carefully','Stay forever','Run backwards']},
+  ];
+  const info = el('div','speech','Learn safe traffic rules!'); area.appendChild(info);
+  const q = el('h3','',''); area.appendChild(q);
+  const grid = el('div','grid'); grid.style.gridTemplateColumns='1fr'; grid.style.maxWidth='320px'; area.appendChild(grid);
+  function nextRound(){
+    if(round>=totalRounds){ completeLevel(correct>=6?3:correct>=4?2:1, 18+correct*2); return; }
+    const s = scenarios[round]; round++;
+    q.textContent = s.q;
+    grid.innerHTML='';
+    shuffle([...s.opts]).forEach(o=>{
+      const b = el('div','tile', o); b.style.height='56px'; b.style.fontSize='.85em'; b.style.background='var(--orange)';
+      b.onclick=()=>{
+        sndTap();
+        if(o===s.a){ correct++; sndCorrect(); toast(randomEncouragement()); activeTimers.push(setTimeout(nextRound,450)); }
+        else{ sndWrong(); toast('Stay safe! Try again.'); }
+      };
+      grid.appendChild(b);
+    });
+  }
+  nextRound();
+}
+
+/* ============ LEVEL 8: WORD BUILDER ============ */
+function buildLevel8(area){
+  const words = ['CAT','SUN','DOG','BIRD','FISH','STAR'];
+  let round=0, correct=0;
+  const info = el('div','speech','Build the word from the letters!'); area.appendChild(info);
+  const hint = el('div',null,''); hint.style.fontSize='2.2em'; area.appendChild(hint);
+  const slotsRow = el('div','grid'); slotsRow.style.display='flex'; slotsRow.style.gap='6px'; slotsRow.style.justifyContent='center'; area.appendChild(slotsRow);
+  const lettersRow = el('div'); lettersRow.style.display='flex'; lettersRow.style.gap='6px'; lettersRow.style.flexWrap='wrap'; lettersRow.style.justifyContent='center'; lettersRow.style.marginTop='14px'; area.appendChild(lettersRow);
+  const hintEmojis = {CAT:'🐱',SUN:'☀️',DOG:'🐶',BIRD:'🐦',FISH:'🐟',STAR:'⭐'};
+  let current, builtSoFar;
+  function nextRound(){
+    if(round>=words.length){ completeLevel(correct>=6?3:correct>=5?2:1, 20+correct*2); return; }
+    current = words[round]; round++;
+    builtSoFar = [];
+    hint.textContent = hintEmojis[current]+' '+'_'.repeat(current.length);
+    slotsRow.innerHTML=''; lettersRow.innerHTML='';
+    current.split('').forEach(()=> slotsRow.appendChild(el('div','wordSlot','')));
+    const extras = shuffle('ABCEHILMNORSTUWXY'.split('')).slice(0,3);
+    const pool = shuffle([...current.split(''), ...extras]);
+    pool.forEach(letter=>{
+      const t = el('div','letterTile', letter);
+      t.onclick=()=>{
+        if(t.dataset.used) return;
+        sndTap();
+        const idx = builtSoFar.length;
+        if(letter===current[idx]){
+          builtSoFar.push(letter); t.dataset.used='1'; t.style.opacity='.3';
+          slotsRow.children[idx].textContent = letter;
+          if(builtSoFar.length===current.length){
+            correct++; sndCorrect(); toast(randomEncouragement());
+            activeTimers.push(setTimeout(nextRound,600));
+          }
+        } else { sndWrong(); toast('Try the next letter!'); }
+      };
+      lettersRow.appendChild(t);
+    });
+  }
+  nextRound();
+}
+
+/* ============ LEVEL 9: HIDDEN OBJECT DETECTIVE ============ */
+function buildLevel9(area){
+  const allObjs = ['🍎','⭐','🎈','🦋','🍄','🐚','🔑','🎁'];
+  const target = shuffle([...allObjs]).slice(0,5);
+  let found = 0;
+  const info = el('div','speech','Find all the hidden objects!'); area.appendChild(info);
+  const list = el('div','foundList'); area.appendChild(list);
+  target.forEach(o=>{ const s=el('span',null,o); s.dataset.icon=o; list.appendChild(s); });
+  const scene = el('div','hidden-scene'); scene.style.height='280px'; area.appendChild(scene);
+  // decorative background blobs
+  for(let i=0;i<10;i++){
+    const deco = el('div'); deco.textContent='🌿';
+    deco.style.position='absolute'; deco.style.fontSize='1.4em'; deco.style.opacity='.5';
+    deco.style.left = (Math.random()*90)+'%'; deco.style.top=(Math.random()*90)+'%';
+    scene.appendChild(deco);
+  }
+  target.forEach(o=>{
+    const item = el('div','hideObj', o);
+    item.style.left = (5+Math.random()*85)+'%';
+    item.style.top = (5+Math.random()*80)+'%';
+    item.onclick=()=>{
+      sndCorrect(); found++; item.style.visibility='hidden';
+      const li = [...list.children].find(s=>s.dataset.icon===o && !s.classList.contains('got'));
+      if(li) li.classList.add('got');
+      toast(randomEncouragement());
+      if(found===target.length){
+        activeTimers.push(setTimeout(()=>completeLevel(3,24),500));
+      }
+    };
+    scene.appendChild(item);
+  });
+}
+
+/* ============ LEVEL 10: BRAIN MASTER FINAL CHALLENGE ============ */
+function buildLevel10(area){
+  // mixed mini rounds: math, color word, shape, sequence
+  let round=0, correct=0; const totalRounds=8;
+  const info = el('div','speech','Final Challenge! Mix of everything you learned!'); area.appendChild(info);
+  const q = el('h3','',''); area.appendChild(q);
+  const grid = el('div','grid'); grid.style.gridTemplateColumns='repeat(2,1fr)'; grid.style.maxWidth='320px'; area.appendChild(grid);
+
+  function genQuestion(){
+    const type = round % 4;
+    if(type===0){
+      let a=Math.floor(Math.random()*12)+1, b=Math.floor(Math.random()*12)+1;
+      const ans=a+b;
+      return {q:`${a} + ${b} = ?`, opts: shuffle([ans, ans+1, ans-2, ans+3].map(x=>Math.max(0,x))), a: ans};
+    }
+    if(type===1){
+      const shapes=[{n:'Triangle',e:'🔺'},{n:'Circle',e:'⚪'},{n:'Star',e:'⭐'},{n:'Square',e:'⬜'}];
+      const pick = shapes[Math.floor(Math.random()*shapes.length)];
+      return {q:`Which one is a ${pick.n}?`, opts: shuffle(shapes.map(s=>s.e)), a: pick.e};
+    }
+    if(type===2){
+      const seq = [2,4,6,8]; const missing = seq[Math.floor(Math.random()*4)];
+      return {q:`What comes next: 2,4,6,8,__?`, opts: shuffle([10,9,12,11]), a:10};
+    }
+    const animals=[{a:'🐝',h:'Hive'},{a:'🐦',h:'Nest'},{a:'🐶',h:'Kennel'},{a:'🐠',h:'Aquarium'}];
+    const pick = animals[Math.floor(Math.random()*animals.length)];
+    return {q:`Where does ${pick.a} live?`, opts: shuffle(animals.map(x=>x.h)), a: pick.h};
+  }
+  function nextRound(){
+    if(round>=totalRounds){
+      const stars = correct>=8?3:correct>=6?2:1;
+      completeLevel(stars, 30+correct*3); return;
+    }
+    const item = genQuestion(); round++;
+    q.textContent = item.q;
+    grid.innerHTML='';
+    item.opts.forEach(o=>{
+      const b = el('div','tile', o); b.style.height='60px'; b.style.fontSize='1.1em'; b.style.background='var(--pink)';
+      b.onclick=()=>{
+        sndTap();
+        if(o===item.a){ correct++; sndCorrect(); toast(randomEncouragement()); activeTimers.push(setTimeout(nextRound,450)); }
+        else{ sndWrong(); toast('Keep trying, brain master!'); }
+      };
+      grid.appendChild(b);
+    });
+  }
+  nextRound();
+}
+
+const GAME_BUILDERS = {
+  1: buildLevel1, 2: buildLevel2, 3: buildLevel3, 4: buildLevel4, 5: buildLevel5,
+  6: buildLevel6, 7: buildLevel7, 8: buildLevel8, 9: buildLevel9, 10: buildLevel10
+};
+
+/* ============ INIT ============ */
+refreshHud();
+</script>
+</body>
+</html>
